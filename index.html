@@ -129,30 +129,29 @@
             <div id="weightHistoryList" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
         </section>
 
-        <!-- 6. 所有紀錄總表 -->
+        <!-- 6. 精簡紀錄總表 -->
         <section class="bg-white rounded-2xl shadow-sm p-5 mb-4 border border-slate-100">
             <div class="flex items-center justify-between mb-3">
-                <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wider">📋 所有紀錄總表</h2>
+                <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wider">📋 紀錄總表</h2>
                 <span id="totalRecordsBadge" class="text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">共 0 天</span>
             </div>
             <div class="overflow-x-auto max-h-80 overflow-y-auto border border-slate-100 rounded-xl">
-                <table class="w-full text-xs text-left whitespace-nowrap">
+                <table class="w-full text-xs text-center whitespace-nowrap">
                     <thead class="bg-slate-100 text-slate-600 font-bold sticky top-0 z-10">
                         <tr>
-                            <th class="px-3 py-2.5">日期</th>
-                            <th class="px-2.5 py-2.5">體重</th>
-                            <th class="px-2.5 py-2.5">體重備註</th>
-                            <th class="px-2.5 py-2.5">喝水</th>
-                            <th class="px-2.5 py-2.5">用藥(早/中/晚/睡)</th>
-                            <th class="px-2 py-2.5 text-center">茶包</th>
-                            <th class="px-2.5 py-2.5">運動</th>
-                            <th class="px-2.5 py-2.5 text-center">早睡</th>
+                            <th class="px-2 py-2.5 text-left">日期</th>
+                            <th class="px-1.5 py-2.5">體重</th>
+                            <th class="px-1.5 py-2.5">喝水</th>
+                            <th class="px-1.5 py-2.5">用藥</th>
+                            <th class="px-1.5 py-2.5">運動</th>
+                            <th class="px-1.5 py-2.5">早睡</th>
+                            <th class="px-2 py-2.5 text-left">備註</th>
                         </tr>
                     </thead>
                     <tbody id="allRecordsTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
                 </table>
             </div>
-            <p class="text-[11px] text-slate-400 mt-2 text-right">← 表格可左右滑動查看完整欄位</p>
+            <p class="text-[11px] text-slate-400 mt-2 text-right">點擊日期列可快速切換編輯</p>
         </section>
 
         <!-- 資料備份與還原工具 -->
@@ -435,6 +434,13 @@
             }
         }
 
+        function jumpToDate(dateStr) {
+            currentDate = dateStr;
+            document.getElementById('datePicker').value = currentDate;
+            loadDayData(currentDate);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
         function setToday() {
             currentDate = getLocalDateString(new Date());
             document.getElementById('datePicker').value = currentDate;
@@ -489,7 +495,6 @@
                 diffEl.className = 'text-xs font-normal text-slate-400';
             }
 
-            // 差距達 ±1.0kg 以上，或原本已有填寫備註，就顯示備註輸入框
             if (isAbnormal || hasExistingNote) {
                 noteBox.classList.remove('hidden');
             } else {
@@ -561,6 +566,12 @@
             );
         }
 
+        function formatOkBadge(isOk) {
+            return isOk
+                ? `<span class="inline-block px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold">OK</span>`
+                : `<span class="inline-block px-1.5 py-0.5 rounded bg-slate-100 text-slate-400">否</span>`;
+        }
+
         function renderAllRecordsTable() {
             const tbody = document.getElementById('allRecordsTableBody');
             const badge = document.getElementById('totalRecordsBadge');
@@ -581,42 +592,31 @@
             badge.innerText = `共 ${allRows.length} 天`;
 
             if (allRows.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="8" class="text-center text-slate-400 py-6">尚無任何打卡紀錄</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center text-slate-400 py-6">尚無任何打卡紀錄</td></tr>`;
                 return;
             }
 
             tbody.innerHTML = allRows.map(r => {
-                const medTags = MED_ITEMS.map(m =>
-                    r[m.key]
-                        ? `<span class="inline-block px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">${m.short}</span>`
-                        : `<span class="inline-block px-1.5 py-0.5 rounded bg-slate-100 text-slate-300">${m.short}</span>`
-                ).join(' ');
+                const shortDate = r.date.length >= 10 ? r.date.slice(5) : r.date;
+                const weightText = r.weight ? `${r.weight}` : '--';
+                const isWaterOk = (r.waterCount || 0) >= 4;
+                const isMedOk = MED_ITEMS.every(m => !!r[m.key]);
+                const isExerciseOk = !!(r.dailyExercise || (r.exerciseMinutes && parseFloat(r.exerciseMinutes) > 0));
+                const isSleepOk = !!r.sleepBefore12;
 
-                const weightText = r.weight ? `${r.weight} kg` : '--';
-                const weightNoteText = r.weightNote && r.weightNote.trim()
+                const noteText = r.weightNote && r.weightNote.trim()
                     ? `<span class="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">${escapeHtml(r.weightNote)}</span>`
-                    : '--';
-                const waterText = r.waterCount > 0 ? `${r.waterCount * 500} cc` : '--';
-                const teaText = r.teaBag ? '✅' : '--';
-                const sleepText = r.sleepBefore12 ? '✅' : '--';
-
-                let exText = '--';
-                if (r.exerciseMinutes && parseFloat(r.exerciseMinutes) > 0) {
-                    exText = `✅ ${r.exerciseMinutes}分`;
-                } else if (r.dailyExercise) {
-                    exText = '✅';
-                }
+                    : `<span class="text-slate-300">--</span>`;
 
                 return `
-                    <tr class="hover:bg-slate-50 transition">
-                        <td class="px-3 py-2.5 font-medium text-slate-700">${r.date}</td>
-                        <td class="px-2.5 py-2.5 font-bold text-slate-800">${weightText}</td>
-                        <td class="px-2.5 py-2.5">${weightNoteText}</td>
-                        <td class="px-2.5 py-2.5 text-blue-600 font-medium">${waterText}</td>
-                        <td class="px-2.5 py-2.5 space-x-0.5">${medTags}</td>
-                        <td class="px-2.5 py-2.5 text-center">${teaText}</td>
-                        <td class="px-2.5 py-2.5 text-slate-700">${exText}</td>
-                        <td class="px-2.5 py-2.5 text-center">${sleepText}</td>
+                    <tr onclick="jumpToDate('${r.date}')" class="hover:bg-blue-50/50 cursor-pointer transition">
+                        <td class="px-2 py-2.5 text-left font-medium text-slate-700">${shortDate}</td>
+                        <td class="px-1.5 py-2.5 font-bold text-slate-800">${weightText}</td>
+                        <td class="px-1.5 py-2.5">${formatOkBadge(isWaterOk)}</td>
+                        <td class="px-1.5 py-2.5">${formatOkBadge(isMedOk)}</td>
+                        <td class="px-1.5 py-2.5">${formatOkBadge(isExerciseOk)}</td>
+                        <td class="px-1.5 py-2.5">${formatOkBadge(isSleepOk)}</td>
+                        <td class="px-2 py-2.5 text-left">${noteText}</td>
                     </tr>
                 `;
             }).join('');
