@@ -36,7 +36,7 @@
             </div>
         </header>
 
-        <!-- 1. 每天紀錄體重 -->
+        <!-- 1. 每天紀錄體重（含 ±1kg 異常備註） -->
         <section class="bg-white rounded-2xl shadow-sm p-5 mb-4 border border-slate-100">
             <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-3 flex items-center justify-between">
                 <span>1. 體重紀錄</span>
@@ -48,6 +48,17 @@
                         class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-lg font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition">
                     <span class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 font-medium">kg</span>
                 </div>
+            </div>
+
+            <!-- 體重異常波動（±1.0 kg 以上）備註區塊 -->
+            <div id="weightNoteBox" class="hidden mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-1.5">
+                <div class="flex items-center justify-between">
+                    <label for="weightNoteInput" class="text-xs font-bold text-amber-800 flex items-center gap-1">
+                        <span>⚠️</span> 體重波動達 ±1 kg 以上，請寫個備註：
+                    </label>
+                </div>
+                <input type="text" id="weightNoteInput" placeholder="例如：昨晚聚餐、診所體重計誤差、感冒水腫..." oninput="saveWeightNote(this.value)"
+                    class="w-full bg-white border border-amber-300 rounded-lg px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500">
             </div>
         </section>
 
@@ -113,9 +124,9 @@
         <section class="bg-white rounded-2xl shadow-sm p-5 mb-4 border border-slate-100">
             <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-3 flex items-center justify-between">
                 <span>📉 歷史體重紀錄</span>
-                <span class="text-xs font-normal text-slate-400">所有紀錄</span>
+                <span class="text-xs font-normal text-slate-400">含異常備註</span>
             </h2>
-            <div id="weightHistoryList" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+            <div id="weightHistoryList" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
         </section>
 
         <!-- 6. 所有紀錄總表 -->
@@ -130,6 +141,7 @@
                         <tr>
                             <th class="px-3 py-2.5">日期</th>
                             <th class="px-2.5 py-2.5">體重</th>
+                            <th class="px-2.5 py-2.5">體重備註</th>
                             <th class="px-2.5 py-2.5">喝水</th>
                             <th class="px-2.5 py-2.5">用藥(早/中/晚/睡)</th>
                             <th class="px-2 py-2.5 text-center">茶包</th>
@@ -179,6 +191,7 @@
         function getDefaultData() {
             return {
                 weight: '',
+                weightNote: '',
                 waterCount: 0,
                 breakfastMed: false,
                 lunchMed: false,
@@ -320,6 +333,7 @@
         function loadDayData(date) {
             const data = getData(date);
             document.getElementById('weightInput').value = data.weight || '';
+            document.getElementById('weightNoteInput').value = data.weightNote || '';
             updateWaterUI(data.waterCount || 0);
             updateMedButtonsUI(data);
             document.getElementById('teaBag').checked = !!data.teaBag;
@@ -339,6 +353,12 @@
             data.weight = val;
             saveData(currentDate, data);
             calculateWeightDiff(currentDate);
+        }
+
+        function saveWeightNote(val) {
+            const data = getData(currentDate);
+            data.weightNote = val;
+            saveData(currentDate, data);
         }
 
         function toggleWater(index) {
@@ -423,13 +443,21 @@
 
         function calculateWeightDiff(dateStr) {
             let d = new Date(dateStr + 'T00:00:00');
-            let currentWeight = parseFloat(getData(dateStr).weight);
+            let todayData = getData(dateStr);
+            let currentWeight = parseFloat(todayData.weight);
             let diffEl = document.getElementById('weightDiff');
+            let noteBox = document.getElementById('weightNoteBox');
+            let hasExistingNote = !!(todayData.weightNote && todayData.weightNote.trim() !== '');
 
             if (isNaN(currentWeight)) {
                 diffEl.innerText = '與前次比較：--';
+                diffEl.className = 'text-xs font-normal text-slate-400';
+                noteBox.classList.toggle('hidden', !hasExistingNote);
                 return;
             }
+
+            let foundPrev = false;
+            let isAbnormal = false;
 
             for (let i = 1; i <= 30; i++) {
                 d.setDate(d.getDate() - 1);
@@ -437,21 +465,45 @@
                 let prevData = getData(prevDateStr);
                 if (prevData && !isNaN(parseFloat(prevData.weight))) {
                     let prevWeight = parseFloat(prevData.weight);
-                    let diff = (currentWeight - prevWeight).toFixed(1);
-                    if (diff > 0) {
-                        diffEl.innerText = `比前次 +${diff} kg`;
-                        diffEl.className = 'text-xs font-normal text-rose-500';
-                    } else if (diff < 0) {
-                        diffEl.innerText = `比前次 ${diff} kg`;
-                        diffEl.className = 'text-xs font-normal text-emerald-600';
+                    let rawDiff = currentWeight - prevWeight;
+                    let diff = rawDiff.toFixed(1);
+                    foundPrev = true;
+                    isAbnormal = Math.abs(rawDiff) >= 1.0;
+
+                    if (rawDiff > 0) {
+                        diffEl.innerText = isAbnormal ? `⚠️ 比前次 +${diff} kg` : `比前次 +${diff} kg`;
+                        diffEl.className = isAbnormal ? 'text-xs font-bold text-amber-600' : 'text-xs font-normal text-rose-500';
+                    } else if (rawDiff < 0) {
+                        diffEl.innerText = isAbnormal ? `⚠️ 比前次 ${diff} kg` : `比前次 ${diff} kg`;
+                        diffEl.className = isAbnormal ? 'text-xs font-bold text-amber-600' : 'text-xs font-normal text-emerald-600';
                     } else {
                         diffEl.innerText = `與前次持平`;
                         diffEl.className = 'text-xs font-normal text-slate-400';
                     }
-                    return;
+                    break;
                 }
             }
-            diffEl.innerText = '與前次比較：--';
+
+            if (!foundPrev) {
+                diffEl.innerText = '與前次比較：--';
+                diffEl.className = 'text-xs font-normal text-slate-400';
+            }
+
+            // 差距達 ±1.0kg 以上，或原本已有填寫備註，就顯示備註輸入框
+            if (isAbnormal || hasExistingNote) {
+                noteBox.classList.remove('hidden');
+            } else {
+                noteBox.classList.add('hidden');
+            }
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
         }
 
         function renderWeightHistory() {
@@ -464,7 +516,11 @@
                     let dateStr = key.replace(STORAGE_PREFIX, '');
                     let data = JSON.parse(localStorage.getItem(key));
                     if (data && data.weight && !isNaN(parseFloat(data.weight))) {
-                        records.push({ date: dateStr, weight: parseFloat(data.weight) });
+                        records.push({
+                            date: dateStr,
+                            weight: parseFloat(data.weight),
+                            weightNote: data.weightNote || ''
+                        });
                     }
                 }
             }
@@ -476,17 +532,26 @@
                 return;
             }
 
-            listEl.innerHTML = records.map(r => `
-                <div class="flex justify-between items-center bg-slate-50 px-3 py-2.5 rounded-xl border border-slate-100 text-sm">
-                    <span class="text-slate-600 font-medium">${r.date}</span>
-                    <span class="font-bold text-slate-800">${r.weight} <span class="text-xs font-normal text-slate-400">kg</span></span>
-                </div>
-            `).join('');
+            listEl.innerHTML = records.map(r => {
+                const noteBadge = r.weightNote.trim()
+                    ? `<div class="text-xs text-amber-700 bg-amber-50 border border-amber-200/80 rounded-lg px-2.5 py-1 mt-1.5">📝 ${escapeHtml(r.weightNote)}</div>`
+                    : '';
+                return `
+                    <div class="bg-slate-50 px-3 py-2.5 rounded-xl border border-slate-100 text-sm">
+                        <div class="flex justify-between items-center">
+                            <span class="text-slate-600 font-medium">${r.date}</span>
+                            <span class="font-bold text-slate-800">${r.weight} <span class="text-xs font-normal text-slate-400">kg</span></span>
+                        </div>
+                        ${noteBadge}
+                    </div>
+                `;
+            }).join('');
         }
 
         function hasAnyRecord(data) {
             return !!(
                 data.weight ||
+                (data.weightNote && data.weightNote.trim()) ||
                 data.waterCount > 0 ||
                 MED_ITEMS.some(item => !!data[item.key]) ||
                 data.teaBag ||
@@ -516,7 +581,7 @@
             badge.innerText = `共 ${allRows.length} 天`;
 
             if (allRows.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" class="text-center text-slate-400 py-6">尚無任何打卡紀錄</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="8" class="text-center text-slate-400 py-6">尚無任何打卡紀錄</td></tr>`;
                 return;
             }
 
@@ -528,6 +593,9 @@
                 ).join(' ');
 
                 const weightText = r.weight ? `${r.weight} kg` : '--';
+                const weightNoteText = r.weightNote && r.weightNote.trim()
+                    ? `<span class="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">${escapeHtml(r.weightNote)}</span>`
+                    : '--';
                 const waterText = r.waterCount > 0 ? `${r.waterCount * 500} cc` : '--';
                 const teaText = r.teaBag ? '✅' : '--';
                 const sleepText = r.sleepBefore12 ? '✅' : '--';
@@ -543,6 +611,7 @@
                     <tr class="hover:bg-slate-50 transition">
                         <td class="px-3 py-2.5 font-medium text-slate-700">${r.date}</td>
                         <td class="px-2.5 py-2.5 font-bold text-slate-800">${weightText}</td>
+                        <td class="px-2.5 py-2.5">${weightNoteText}</td>
                         <td class="px-2.5 py-2.5 text-blue-600 font-medium">${waterText}</td>
                         <td class="px-2.5 py-2.5 space-x-0.5">${medTags}</td>
                         <td class="px-2.5 py-2.5 text-center">${teaText}</td>
