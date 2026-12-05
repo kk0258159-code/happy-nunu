@@ -69,7 +69,7 @@
             <div class="grid grid-cols-4 gap-2.5" id="medButtonsGrid"></div>
         </section>
 
-        <!-- 4. 日常習慣（打勾項目） -->
+        <!-- 4. 日常習慣（打勾項目 + 今日運動時間） -->
         <section class="bg-white rounded-2xl shadow-sm p-5 mb-4 border border-slate-100 space-y-3">
             <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-2">4. 日常習慣</h2>
 
@@ -81,13 +81,24 @@
                 <input type="checkbox" id="teaBag" onchange="saveHabit('teaBag', this.checked)" class="w-6 h-6 text-blue-600 rounded-md border-slate-300 focus:ring-blue-500 cursor-pointer">
             </label>
 
-            <label class="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-100 cursor-pointer hover:bg-slate-100/80 transition">
-                <div class="flex items-center gap-3">
-                    <span class="text-lg">🏃</span>
-                    <span class="font-medium text-slate-700">每日運動</span>
+            <!-- 每日運動 + 運動時間輸入 -->
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-2.5">
+                <label class="flex items-center justify-between cursor-pointer">
+                    <div class="flex items-center gap-3">
+                        <span class="text-lg">🏃</span>
+                        <span class="font-medium text-slate-700">每日運動</span>
+                    </div>
+                    <input type="checkbox" id="dailyExercise" onchange="onExerciseCheckChange(this.checked)" class="w-6 h-6 text-blue-600 rounded-md border-slate-300 focus:ring-blue-500 cursor-pointer">
+                </label>
+                <div class="flex items-center justify-between pl-8 pt-2 border-t border-slate-200/70">
+                    <span class="text-xs text-slate-500 font-medium">今日運動時間</span>
+                    <div class="flex items-center gap-1.5">
+                        <input type="number" min="0" step="1" id="exerciseMinutes" placeholder="0" oninput="saveExerciseMinutes(this.value)"
+                            class="w-20 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm font-bold text-right text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <span class="text-xs text-slate-400">分鐘</span>
+                    </div>
                 </div>
-                <input type="checkbox" id="dailyExercise" onchange="saveHabit('dailyExercise', this.checked)" class="w-6 h-6 text-blue-600 rounded-md border-slate-300 focus:ring-blue-500 cursor-pointer">
-            </label>
+            </div>
 
             <label class="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-100 cursor-pointer hover:bg-slate-100/80 transition">
                 <div class="flex items-center gap-3">
@@ -105,6 +116,31 @@
                 <span class="text-xs font-normal text-slate-400">所有紀錄</span>
             </h2>
             <div id="weightHistoryList" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+        </section>
+
+        <!-- 6. 所有紀錄總表 -->
+        <section class="bg-white rounded-2xl shadow-sm p-5 mb-4 border border-slate-100">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wider">📋 所有紀錄總表</h2>
+                <span id="totalRecordsBadge" class="text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">共 0 天</span>
+            </div>
+            <div class="overflow-x-auto max-h-80 overflow-y-auto border border-slate-100 rounded-xl">
+                <table class="w-full text-xs text-left whitespace-nowrap">
+                    <thead class="bg-slate-100 text-slate-600 font-bold sticky top-0 z-10">
+                        <tr>
+                            <th class="px-3 py-2.5">日期</th>
+                            <th class="px-2.5 py-2.5">體重</th>
+                            <th class="px-2.5 py-2.5">喝水</th>
+                            <th class="px-2.5 py-2.5">用藥(早/中/晚/睡)</th>
+                            <th class="px-2 py-2.5 text-center">茶包</th>
+                            <th class="px-2.5 py-2.5">運動</th>
+                            <th class="px-2.5 py-2.5 text-center">早睡</th>
+                        </tr>
+                    </thead>
+                    <tbody id="allRecordsTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+                </table>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-2 text-right">← 表格可左右滑動查看完整欄位</p>
         </section>
 
         <!-- 資料備份與還原工具 -->
@@ -127,10 +163,10 @@
         let currentDate = getLocalDateString(new Date());
 
         const MED_ITEMS = [
-            { key: 'breakfastMed', label: '早餐藥', icon: '💊', activeIcon: '✅', note: '' },
-            { key: 'lunchMed', label: '中餐藥', icon: '💊', activeIcon: '✅', note: '' },
-            { key: 'dinnerMed', label: '晚餐藥', icon: '💊', activeIcon: '✅', note: '' },
-            { key: 'bedtimeMed', label: '睡前藥', icon: '💊', activeIcon: '✅', note: '壽美降脂1號' }
+            { key: 'breakfastMed', label: '早餐藥', short: '早', icon: '💊', activeIcon: '✅', note: '' },
+            { key: 'lunchMed', label: '中餐藥', short: '中', icon: '💊', activeIcon: '✅', note: '' },
+            { key: 'dinnerMed', label: '晚餐藥', short: '晚', icon: '💊', activeIcon: '✅', note: '' },
+            { key: 'bedtimeMed', label: '睡前藥', short: '睡', icon: '💊', activeIcon: '✅', note: '壽美降脂1號' }
         ];
 
         function getLocalDateString(dateObj) {
@@ -150,6 +186,7 @@
                 bedtimeMed: false,
                 teaBag: false,
                 dailyExercise: false,
+                exerciseMinutes: '',
                 sleepBefore12: false
             };
         }
@@ -196,6 +233,7 @@
             loadDayData(currentDate);
             updateStreak();
             renderWeightHistory();
+            renderAllRecordsTable();
         }
 
         function renderWaterCups() {
@@ -273,6 +311,7 @@
                 syncToURL();
                 updateStreak();
                 renderWeightHistory();
+                renderAllRecordsTable();
             } catch (e) {
                 alert('儲存失敗');
             }
@@ -285,6 +324,7 @@
             updateMedButtonsUI(data);
             document.getElementById('teaBag').checked = !!data.teaBag;
             document.getElementById('dailyExercise').checked = !!data.dailyExercise;
+            document.getElementById('exerciseMinutes').value = data.exerciseMinutes || '';
             document.getElementById('sleepBefore12').checked = !!data.sleepBefore12;
 
             const d = new Date(date + 'T00:00:00');
@@ -336,6 +376,27 @@
         function saveHabit(field, value) {
             const data = getData(currentDate);
             data[field] = value;
+            saveData(currentDate, data);
+        }
+
+        function onExerciseCheckChange(checked) {
+            const data = getData(currentDate);
+            data.dailyExercise = checked;
+            if (!checked) {
+                data.exerciseMinutes = '';
+                document.getElementById('exerciseMinutes').value = '';
+            }
+            saveData(currentDate, data);
+        }
+
+        function saveExerciseMinutes(val) {
+            const data = getData(currentDate);
+            data.exerciseMinutes = val;
+            const mins = parseFloat(val);
+            if (!isNaN(mins) && mins > 0) {
+                data.dailyExercise = true;
+                document.getElementById('dailyExercise').checked = true;
+            }
             saveData(currentDate, data);
         }
 
@@ -430,8 +491,66 @@
                 MED_ITEMS.some(item => !!data[item.key]) ||
                 data.teaBag ||
                 data.dailyExercise ||
+                (data.exerciseMinutes && parseFloat(data.exerciseMinutes) > 0) ||
                 data.sleepBefore12
             );
+        }
+
+        function renderAllRecordsTable() {
+            const tbody = document.getElementById('allRecordsTableBody');
+            const badge = document.getElementById('totalRecordsBadge');
+            let allRows = [];
+
+            for (let i = 0; i < localStorage.length; i++) {
+                let key = localStorage.key(i);
+                if (key.startsWith(STORAGE_PREFIX)) {
+                    let dateStr = key.replace(STORAGE_PREFIX, '');
+                    let data = { ...getDefaultData(), ...JSON.parse(localStorage.getItem(key)) };
+                    if (hasAnyRecord(data)) {
+                        allRows.push({ date: dateStr, ...data });
+                    }
+                }
+            }
+
+            allRows.sort((a, b) => new Date(b.date) - new Date(a.date));
+            badge.innerText = `共 ${allRows.length} 天`;
+
+            if (allRows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center text-slate-400 py-6">尚無任何打卡紀錄</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = allRows.map(r => {
+                const medTags = MED_ITEMS.map(m =>
+                    r[m.key]
+                        ? `<span class="inline-block px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">${m.short}</span>`
+                        : `<span class="inline-block px-1.5 py-0.5 rounded bg-slate-100 text-slate-300">${m.short}</span>`
+                ).join(' ');
+
+                const weightText = r.weight ? `${r.weight} kg` : '--';
+                const waterText = r.waterCount > 0 ? `${r.waterCount * 500} cc` : '--';
+                const teaText = r.teaBag ? '✅' : '--';
+                const sleepText = r.sleepBefore12 ? '✅' : '--';
+
+                let exText = '--';
+                if (r.exerciseMinutes && parseFloat(r.exerciseMinutes) > 0) {
+                    exText = `✅ ${r.exerciseMinutes}分`;
+                } else if (r.dailyExercise) {
+                    exText = '✅';
+                }
+
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="px-3 py-2.5 font-medium text-slate-700">${r.date}</td>
+                        <td class="px-2.5 py-2.5 font-bold text-slate-800">${weightText}</td>
+                        <td class="px-2.5 py-2.5 text-blue-600 font-medium">${waterText}</td>
+                        <td class="px-2.5 py-2.5 space-x-0.5">${medTags}</td>
+                        <td class="px-2.5 py-2.5 text-center">${teaText}</td>
+                        <td class="px-2.5 py-2.5 text-slate-700">${exText}</td>
+                        <td class="px-2.5 py-2.5 text-center">${sleepText}</td>
+                    </tr>
+                `;
+            }).join('');
         }
 
         function updateStreak() {
@@ -484,6 +603,7 @@
                     syncToURL();
                     loadDayData(currentDate);
                     renderWeightHistory();
+                    renderAllRecordsTable();
                     alert('還原成功！');
                 } catch (err) {
                     alert('檔案格式錯誤！');
