@@ -120,16 +120,7 @@
             </label>
         </section>
 
-        <!-- 5. 歷史體重紀錄清單 -->
-        <section class="bg-white rounded-2xl shadow-sm p-5 mb-4 border border-slate-100">
-            <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-3 flex items-center justify-between">
-                <span>📉 歷史體重紀錄</span>
-                <span class="text-xs font-normal text-slate-400">含異常備註</span>
-            </h2>
-            <div id="weightHistoryList" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
-        </section>
-
-        <!-- 6. 精簡紀錄總表 -->
+        <!-- 5. 精簡紀錄總表 -->
         <section class="bg-white rounded-2xl shadow-sm p-5 mb-4 border border-slate-100">
             <div class="flex items-center justify-between mb-3">
                 <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wider">📋 紀錄總表</h2>
@@ -244,7 +235,6 @@
             renderMedButtons();
             loadDayData(currentDate);
             updateStreak();
-            renderWeightHistory();
             renderAllRecordsTable();
         }
 
@@ -322,7 +312,6 @@
                 localStorage.setItem(getStorageKey(date), JSON.stringify(data));
                 syncToURL();
                 updateStreak();
-                renderWeightHistory();
                 renderAllRecordsTable();
             } catch (e) {
                 alert('儲存失敗');
@@ -511,48 +500,6 @@
                 .replace(/"/g, '&quot;');
         }
 
-        function renderWeightHistory() {
-            const listEl = document.getElementById('weightHistoryList');
-            let records = [];
-
-            for (let i = 0; i < localStorage.length; i++) {
-                let key = localStorage.key(i);
-                if (key.startsWith(STORAGE_PREFIX)) {
-                    let dateStr = key.replace(STORAGE_PREFIX, '');
-                    let data = JSON.parse(localStorage.getItem(key));
-                    if (data && data.weight && !isNaN(parseFloat(data.weight))) {
-                        records.push({
-                            date: dateStr,
-                            weight: parseFloat(data.weight),
-                            weightNote: data.weightNote || ''
-                        });
-                    }
-                }
-            }
-
-            records.sort((a, b) => new Date(b.date) - new Date(a.date));
-
-            if (records.length === 0) {
-                listEl.innerHTML = `<div class="text-xs text-slate-400 text-center py-3">尚無體重紀錄</div>`;
-                return;
-            }
-
-            listEl.innerHTML = records.map(r => {
-                const noteBadge = r.weightNote.trim()
-                    ? `<div class="text-xs text-amber-700 bg-amber-50 border border-amber-200/80 rounded-lg px-2.5 py-1 mt-1.5">📝 ${escapeHtml(r.weightNote)}</div>`
-                    : '';
-                return `
-                    <div class="bg-slate-50 px-3 py-2.5 rounded-xl border border-slate-100 text-sm">
-                        <div class="flex justify-between items-center">
-                            <span class="text-slate-600 font-medium">${r.date}</span>
-                            <span class="font-bold text-slate-800">${r.weight} <span class="text-xs font-normal text-slate-400">kg</span></span>
-                        </div>
-                        ${noteBadge}
-                    </div>
-                `;
-            }).join('');
-        }
-
         function hasAnyRecord(data) {
             return !!(
                 data.weight ||
@@ -671,7 +618,6 @@
                     }
                     syncToURL();
                     loadDayData(currentDate);
-                    renderWeightHistory();
                     renderAllRecordsTable();
                     alert('還原成功！');
                 } catch (err) {
